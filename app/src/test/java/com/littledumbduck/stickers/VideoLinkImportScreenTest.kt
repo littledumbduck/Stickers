@@ -102,7 +102,7 @@ class VideoLinkImportScreenTest {
         }
         val (packId, video) = requireNotNull(downloaded) { "no terminó la descarga" }
         assertEquals(pack.identifier, packId)
-        assertTrue(File(video.path!!).length() > 50_000)
+        assertTrue(File(video.path!!).length() > 5_000) // los GIF de X pueden ocupar ~10 KB
         assertTrue(ClipSource.isVideo(rule.activity, video))
         assertTrue(rule.onAllNodes(hasText("No se pudo", substring = true)).fetchSemanticsNodes().isEmpty())
     }

@@ -65,6 +65,11 @@ privado y Android no permite que otras apps accedan a él. La app lee los sticke
 
 ## Compilar
 
+**APK automático**: en cada push, GitHub Actions (`.github/workflows/apk.yml`) compila el APK y lo
+publica como release. La última versión siempre está en
+<https://github.com/littledumbduck/Stickers/releases/latest/download/Stickers.apk>.
+
+
 Requiere JDK 17+ y el Android SDK (API 35).
 
 ```bash
