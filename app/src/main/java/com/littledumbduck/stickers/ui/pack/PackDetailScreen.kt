@@ -95,7 +95,7 @@ fun PackDetailScreen(
     onNewSticker: (Uri) -> Unit,
     onEditSticker: (fileName: String) -> Unit,
     onImportFromWhatsApp: () -> Unit,
-    onImportFromTikTok: () -> Unit = {},
+    onImportFromLink: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val repo = remember { PackRepository.get(context) }
@@ -278,12 +278,12 @@ fun PackDetailScreen(
                                     BorderStroke(2.dp, MaterialTheme.colorScheme.outlineVariant),
                                     RoundedCornerShape(14.dp),
                                 )
-                                .clickable(onClick = onImportFromTikTok),
+                                .clickable(onClick = onImportFromLink),
                             contentAlignment = Alignment.Center,
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Icon(Icons.Default.Download, null, tint = MaterialTheme.colorScheme.primary)
-                                Text("De TikTok", style = MaterialTheme.typography.labelSmall)
+                                Text("De TikTok o X", style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     }

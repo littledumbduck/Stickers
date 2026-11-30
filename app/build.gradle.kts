@@ -15,8 +15,8 @@ android {
         applicationId = appId
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.4"
+        versionCode = 6
+        versionName = "1.5"
 
         // Solo ARM (móviles reales). x86/x86_64 son para emuladores y duplican ~40 MB de ML Kit.
         ndk {
@@ -62,8 +62,9 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.all { test ->
             test.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
-            // Prueba real contra TikTok solo si se pasa un enlace: TIKTOK_LIVE_URL=https://...
+            // Pruebas reales solo si se pasa un enlace: TIKTOK_LIVE_URL=https://... / X_LIVE_URL=https://...
             System.getenv("TIKTOK_LIVE_URL")?.let { test.systemProperty("tiktokLiveUrl", it) }
+            System.getenv("X_LIVE_URL")?.let { test.systemProperty("xLiveUrl", it) }
             System.getenv("SNAPSHOT_DIR")?.let { test.systemProperty("snapshotDir", it) }
         }
     }

@@ -1,4 +1,4 @@
-package com.littledumbduck.stickers.ui.tiktok
+package com.littledumbduck.stickers.ui.link
 
 import android.net.Uri
 import android.widget.Toast
@@ -49,23 +49,22 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.littledumbduck.stickers.data.PackRepository
 import com.littledumbduck.stickers.data.StickerLimits
-import com.littledumbduck.stickers.data.TikTokDownloader
+import com.littledumbduck.stickers.data.VideoLinks
 import com.littledumbduck.stickers.ui.common.PackInfoDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 
 /** Valor del selector de paquete que significa "crear uno nuevo". */
 private const val NEW_PACK = "__nuevo__"
 
 /**
- * Pegar (o recibir compartido) un enlace de TikTok, descargar el vídeo sin marca de agua y
- * abrirlo en el editor. Los vídeos solo pueden ir a paquetes animados.
+ * Pegar (o recibir compartido) un enlace de TikTok o de X (Twitter), descargar el vídeo o GIF
+ * (en TikTok, sin marca de agua) y abrirlo en el editor. Los vídeos solo pueden ir a paquetes animados.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TikTokImportScreen(
+fun VideoLinkImportScreen(
     initialUrl: String?,
     fixedPackId: String?,
     onBack: () -> Unit,
@@ -86,7 +85,7 @@ fun TikTokImportScreen(
     var askNewPack by remember { mutableStateOf(false) }
 
     val target = selected ?: if (animatedPacks.isEmpty()) NEW_PACK else null
-    val link = TikTokDownloader.findLink(url)
+    val link = VideoLinks.find(url)
 
     fun startDownload(packId: String) {
         val l = link ?: return
@@ -96,20 +95,20 @@ fun TikTokImportScreen(
         scope.launch {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
-                    TikTokDownloader.download(l, File(context.cacheDir, "tiktok")) { p ->
+                    VideoLinks.download(l, context.cacheDir) { p ->
                         scope.launch { progress = p }
                     }
                 }
             }
             downloading = false
             result.onSuccess { r ->
-                if (r.watermarked) {
-                    Toast.makeText(
-                        context,
-                        "TikTok solo ofreció la versión con marca de agua para este vídeo",
-                        Toast.LENGTH_LONG,
-                    ).show()
+                val notice = when {
+                    r.watermarked -> "TikTok solo ofreció la versión con marca de agua para este vídeo"
+                    r.mediaCount > 1 -> "El post tiene ${r.mediaCount} vídeos: se ha usado el ${r.mediaNumber}.º. " +
+                        "Para otro, copia el enlace de ese vídeo concreto."
+                    else -> null
                 }
+                notice?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
                 onDownloaded(packId, Uri.fromFile(r.file))
             }.onFailure {
                 error = it.message ?: "No se pudo descargar el vídeo"
@@ -120,7 +119,7 @@ fun TikTokImportScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Desde TikTok") },
+                title = { Text("Desde TikTok o X") },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Atrás") }
                 },
@@ -137,30 +136,30 @@ fun TikTokImportScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                "Pega el enlace de un vídeo (en TikTok: Compartir → Copiar enlace) o compártelo " +
-                    "directamente a esta app. Se descarga sin marca de agua y se abre en el editor " +
-                    "para elegir el tramo y recortarlo.",
+                "Pega el enlace de un vídeo de TikTok o de un post de X (Twitter) con vídeo o GIF " +
+                    "(Compartir → Copiar enlace) o compártelo directamente a esta app. Se descarga " +
+                    "(los de TikTok, sin marca de agua) y se abre en el editor para elegir el tramo y recortarlo.",
                 style = MaterialTheme.typography.bodyMedium,
             )
             OutlinedTextField(
                 value = url,
                 onValueChange = { url = it; error = null },
-                label = { Text("Enlace de TikTok") },
-                placeholder = { Text("https://vm.tiktok.com/…") },
+                label = { Text("Enlace de TikTok o X") },
+                placeholder = { Text("https://x.com/…/status/…") },
                 singleLine = true,
                 enabled = !downloading,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 trailingIcon = {
                     IconButton(
                         enabled = !downloading,
-                        onClick = { clipboard.getText()?.text?.let { url = TikTokDownloader.findLink(it) ?: it; error = null } },
+                        onClick = { clipboard.getText()?.text?.let { url = VideoLinks.find(it)?.url ?: it; error = null } },
                     ) { Icon(Icons.Default.ContentPaste, "Pegar") }
                 },
                 isError = url.isNotBlank() && link == null,
                 supportingText = {
-                    if (url.isNotBlank() && link == null) Text("No parece un enlace de TikTok")
+                    if (url.isNotBlank() && link == null) Text("No parece un enlace de TikTok ni de un post de X")
                 },
-                modifier = Modifier.fillMaxWidth().testTag("tiktokUrl"),
+                modifier = Modifier.fillMaxWidth().testTag("videoUrl"),
             )
 
             if (fixedPackId == null) {

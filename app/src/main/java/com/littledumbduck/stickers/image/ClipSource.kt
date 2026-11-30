@@ -74,7 +74,7 @@ abstract class ClipSource : Closeable {
 
         /**
          * ¿Es un vídeo? Por tipo MIME o, si no lo hay (archivos propios como las descargas de
-         * TikTok), por la cabecera: caja "ftyp" de MP4/MOV o la firma de WebM/MKV.
+         * TikTok o X), por la cabecera: caja "ftyp" de MP4/MOV o la firma de WebM/MKV.
          */
         fun isVideo(context: Context, uri: Uri): Boolean {
             val mime = context.contentResolver.getType(uri).orEmpty()

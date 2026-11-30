@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Para descargar vídeos de TikTok -->
+    <!-- Para descargar vídeos de TikTok y X -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- Visibilidad de paquetes (Android 11+) para detectar WhatsApp y consultar su proveedor
@@ -32,7 +32,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- "Compartir" un enlace desde TikTok (o cualquier app) hacia esta -->
+            <!-- "Compartir" un enlace desde TikTok, X (o cualquier app) hacia esta -->
             <intent-filter android:label="Crear sticker">
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />

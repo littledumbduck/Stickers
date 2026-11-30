@@ -16,7 +16,7 @@ import androidx.compose.ui.test.performTextInput
 import com.littledumbduck.stickers.data.PackRepository
 import com.littledumbduck.stickers.image.ClipSource
 import com.littledumbduck.stickers.ui.theme.StickersTheme
-import com.littledumbduck.stickers.ui.tiktok.TikTokImportScreen
+import com.littledumbduck.stickers.ui.link.VideoLinkImportScreen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -32,7 +32,7 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
-class TikTokImportScreenTest {
+class VideoLinkImportScreenTest {
 
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()
@@ -42,7 +42,7 @@ class TikTokImportScreenTest {
     private fun show(url: String?, packId: String?) {
         rule.setContent {
             StickersTheme {
-                TikTokImportScreen(url, packId, onBack = {}, onDownloaded = { p, u -> downloaded = p to u })
+                VideoLinkImportScreen(url, packId, onBack = {}, onDownloaded = { p, u -> downloaded = p to u })
             }
         }
         rule.waitForIdle()
@@ -58,12 +58,12 @@ class TikTokImportScreenTest {
     }
 
     @Test
-    fun rejectsTextThatIsNotATikTokLink() {
+    fun rejectsTextThatIsNotAVideoLink() {
         PackRepository.get(rule.activity).createPack("Animados", "Yo", animated = true)
         show(null, null)
         rule.onNodeWithText("Descargar y editar").assertIsNotEnabled()
-        rule.onNodeWithTag("tiktokUrl").performTextInput("https://youtube.com/watch?v=x")
-        rule.onNodeWithText("No parece un enlace de TikTok").assertExists()
+        rule.onNodeWithTag("videoUrl").performTextInput("https://youtube.com/watch?v=x")
+        rule.onNodeWithText("No parece un enlace de TikTok ni de un post de X").assertExists()
         rule.onNodeWithText("Descargar y editar").assertIsNotEnabled()
         // Solo se ofrecen paquetes animados (y crear uno nuevo)
         rule.onNodeWithText("Animados · 0/30").assertExists()
@@ -71,15 +71,29 @@ class TikTokImportScreenTest {
     }
 
     @Test
-    fun liveDownloadOpensEditor() {
-        val url = System.getProperty("tiktokLiveUrl")
-        assumeTrue("Sin TIKTOK_LIVE_URL", !url.isNullOrBlank())
-        val pack = PackRepository.get(rule.activity).createPack("Mis TikToks", "Yo", animated = true)
+    fun acceptsXLinks() {
+        PackRepository.get(rule.activity).createPack("Para X", "Yo", animated = true)
         show(null, null)
-        rule.onNodeWithTag("tiktokUrl").performTextInput("Mira esto $url #fyp")
-        rule.onNodeWithText("Mis TikToks · 0/30").performClick()
+        rule.onNodeWithTag("videoUrl").performTextInput("mira https://x.com/alguien/status/1585341984679469056?s=46")
+        rule.onNodeWithText("Para X · 0/30").performClick()
         rule.onNodeWithText("Descargar y editar").assertIsEnabled()
-        snapshot("tiktok_pantalla.png")
+    }
+
+    @Test
+    fun liveTikTokDownloadOpensEditor() = liveDownloadOpensEditor("tiktokLiveUrl", "tiktok_pantalla.png")
+
+    @Test
+    fun liveXDownloadOpensEditor() = liveDownloadOpensEditor("xLiveUrl", "x_pantalla.png")
+
+    private fun liveDownloadOpensEditor(property: String, snapshotName: String) {
+        val url = System.getProperty(property)
+        assumeTrue("Sin enlace real ($property)", !url.isNullOrBlank())
+        val pack = PackRepository.get(rule.activity).createPack("Mis vídeos", "Yo", animated = true)
+        show(null, null)
+        rule.onNodeWithTag("videoUrl").performTextInput("Mira esto $url #fyp")
+        rule.onNodeWithText("Mis vídeos · 0/30").performClick()
+        rule.onNodeWithText("Descargar y editar").assertIsEnabled()
+        snapshot(snapshotName)
         rule.onNodeWithText("Descargar y editar").performClick()
         repeat(600) {
             if (downloaded != null) return@repeat

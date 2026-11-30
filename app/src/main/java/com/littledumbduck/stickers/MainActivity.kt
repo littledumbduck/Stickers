@@ -6,8 +6,8 @@ import android.widget.Toast
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalContext
-import com.littledumbduck.stickers.data.TikTokDownloader
-import com.littledumbduck.stickers.ui.tiktok.TikTokImportScreen
+import com.littledumbduck.stickers.data.VideoLinks
+import com.littledumbduck.stickers.ui.link.VideoLinkImportScreen
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -25,7 +25,7 @@ import com.littledumbduck.stickers.ui.theme.StickersTheme
 import com.littledumbduck.stickers.ui.whatsapp.WhatsAppStickersScreen
 
 class MainActivity : ComponentActivity() {
-    /** Texto recibido con "Compartir" (p. ej. un enlace de TikTok), pendiente de atender. */
+    /** Texto recibido con "Compartir" (p. ej. un enlace de TikTok o de X), pendiente de atender. */
     private val sharedText = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -56,10 +56,10 @@ object Routes {
     const val PACK = "pack/{packId}"
     const val EDITOR = "editor/{packId}?src={src}&sticker={sticker}"
     const val WA_PICK = "wa_pick/{packId}"
-    const val TIKTOK = "tiktok?url={url}&packId={packId}"
+    const val VIDEO_LINK = "video_link?url={url}&packId={packId}"
 
-    fun tiktok(url: String? = null, packId: String? = null) =
-        "tiktok?url=${url?.let(Uri::encode).orEmpty()}&packId=${packId?.let(Uri::encode).orEmpty()}"
+    fun videoLink(url: String? = null, packId: String? = null) =
+        "video_link?url=${url?.let(Uri::encode).orEmpty()}&packId=${packId?.let(Uri::encode).orEmpty()}"
 
     fun pack(id: String) = "pack/${Uri.encode(id)}"
     fun waPick(packId: String) = "wa_pick/${Uri.encode(packId)}"
@@ -80,12 +80,12 @@ fun AppNavigation(
     onSharedHandled: () -> Unit = {},
 ) {
     val context = LocalContext.current
-    // Enlace compartido desde TikTok → pantalla de descarga
+    // Enlace compartido desde TikTok o X → pantalla de descarga
     LaunchedEffect(sharedText) {
         val text = sharedText ?: return@LaunchedEffect
-        val link = TikTokDownloader.findLink(text)
-        if (link != null) nav.navigate(Routes.tiktok(url = link))
-        else Toast.makeText(context, "Comparte un enlace de TikTok para crear un sticker", Toast.LENGTH_LONG).show()
+        val link = VideoLinks.find(text)
+        if (link != null) nav.navigate(Routes.videoLink(url = link.url))
+        else Toast.makeText(context, "Comparte un enlace de TikTok o de X para crear un sticker", Toast.LENGTH_LONG).show()
         onSharedHandled()
     }
     NavHost(navController = nav, startDestination = Routes.HOME) {
@@ -93,23 +93,23 @@ fun AppNavigation(
             HomeScreen(
                 onOpenPack = { nav.navigate(Routes.pack(it)) },
                 onEditImage = { packId, uri -> nav.navigate(Routes.editor(packId, src = uri)) },
-                onFromTikTok = { nav.navigate(Routes.tiktok()) },
+                onFromLink = { nav.navigate(Routes.videoLink()) },
             )
         }
         composable(
-            Routes.TIKTOK,
+            Routes.VIDEO_LINK,
             arguments = listOf(
                 navArgument("url") { type = NavType.StringType; defaultValue = "" },
                 navArgument("packId") { type = NavType.StringType; defaultValue = "" },
             ),
         ) { entry ->
-            TikTokImportScreen(
+            VideoLinkImportScreen(
                 initialUrl = entry.arguments?.getString("url").orEmpty().ifEmpty { null },
                 fixedPackId = entry.arguments?.getString("packId").orEmpty().ifEmpty { null },
                 onBack = { nav.popBackStack() },
                 onDownloaded = { packId, video ->
                     nav.navigate(Routes.editor(packId, src = video)) {
-                        popUpTo(Routes.TIKTOK) { inclusive = true }
+                        popUpTo(Routes.VIDEO_LINK) { inclusive = true }
                     }
                 },
             )
@@ -125,7 +125,7 @@ fun AppNavigation(
                 onNewSticker = { uri -> nav.navigate(Routes.editor(packId, src = uri)) },
                 onEditSticker = { file -> nav.navigate(Routes.editor(packId, sticker = file)) },
                 onImportFromWhatsApp = { nav.navigate(Routes.waPick(packId)) },
-                onImportFromTikTok = { nav.navigate(Routes.tiktok(packId = packId)) },
+                onImportFromLink = { nav.navigate(Routes.videoLink(packId = packId)) },
             )
         }
         composable(

@@ -68,7 +68,7 @@ import java.io.File
 fun HomeScreen(
     onOpenPack: (String) -> Unit,
     onEditImage: (packId: String, uri: Uri) -> Unit,
-    onFromTikTok: () -> Unit = {},
+    onFromLink: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val repo = remember { PackRepository.get(context) }
@@ -97,9 +97,9 @@ fun HomeScreen(
                 TopAppBar(
                     title = { Text("Gestor de Stickers") },
                     actions = {
-                        TextButton(onClick = onFromTikTok) {
+                        TextButton(onClick = onFromLink) {
                             Icon(Icons.Default.Download, null, Modifier.size(18.dp))
-                            Text("TikTok", Modifier.padding(start = 4.dp))
+                            Text("TikTok · X", Modifier.padding(start = 4.dp))
                         }
                     },
                 )

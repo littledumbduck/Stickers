@@ -4,7 +4,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
-import java.net.HttpURLConnection
 import java.net.URL
 
 /**
@@ -35,10 +34,6 @@ object TikTokDownloader {
 
     data class Result(val file: File, val info: VideoInfo, val watermarked: Boolean)
 
-    private const val UA =
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) " +
-            "Chrome/131.0.0.0 Safari/537.36"
-
     private val LINK = Regex("""https?://(?:[\w-]+\.)*tiktokv?\.com/[^\s"'<>]+""", RegexOption.IGNORE_CASE)
     private val VIDEO_ID = Regex("""/(?:video|v)/(\d{8,})""")
     private val DATA_SCRIPT = Regex(
@@ -57,15 +52,14 @@ object TikTokDownloader {
         val cookies = LinkedHashMap<String, String>()
         val (pageUrl, html) = fetchPage(link, cookies)
         val info = parse(html, pageUrl)
-        dir.mkdirs()
         // Solo se guardan las descargas recientes
-        dir.listFiles()?.sortedByDescending { it.lastModified() }?.drop(3)?.forEach { it.delete() }
+        HttpVideo.pruneCache(dir)
 
         val target = File(dir, "tiktok_${info.id}.mp4")
         var lastError: Exception? = null
         for ((url, watermarked) in info.cleanUrls.map { it to false } + info.watermarkedUrls.map { it to true }) {
             try {
-                downloadVideo(url, pageUrl, cookies, target, onProgress)
+                HttpVideo.downloadMp4(url, target, referer = pageUrl, cookies = cookies, onProgress = onProgress)
                 return Result(target, info, watermarked)
             } catch (e: Exception) {
                 lastError = e
@@ -146,9 +140,9 @@ object TikTokDownloader {
     private fun fetchPage(link: String, cookies: MutableMap<String, String>): Pair<String, String> {
         var url = link
         repeat(8) {
-            val c = open(url, cookies, referer = null, accept = "text/html,application/xhtml+xml")
+            val c = HttpVideo.open(url, cookies, referer = null, accept = "text/html,application/xhtml+xml")
             val code = c.responseCode
-            storeCookies(c, cookies)
+            HttpVideo.storeCookies(c, cookies)
             if (code in 300..399) {
                 val next = c.getHeaderField("Location") ?: throw TikTokException("Redirección sin destino")
                 c.disconnect()
@@ -165,78 +159,5 @@ object TikTokDownloader {
             return url to html
         }
         throw TikTokException("Demasiadas redirecciones")
-    }
-
-    private fun downloadVideo(
-        url: String,
-        referer: String,
-        cookies: MutableMap<String, String>,
-        target: File,
-        onProgress: (Float?) -> Unit,
-    ) {
-        var current = url
-        repeat(5) {
-            val c = open(current, cookies, referer, accept = "*/*")
-            val code = c.responseCode
-            storeCookies(c, cookies)
-            if (code in 300..399) {
-                current = URL(URL(current), c.getHeaderField("Location") ?: error("Redirección sin destino")).toString()
-                c.disconnect()
-                return@repeat
-            }
-            if (code != 200 && code != 206) {
-                c.disconnect()
-                throw IOException("HTTP $code")
-            }
-            val total = c.contentLengthLong
-            val tmp = File(target.parentFile, target.name + ".part")
-            c.inputStream.use { input ->
-                tmp.outputStream().use { out ->
-                    val buf = ByteArray(64 * 1024)
-                    var done = 0L
-                    while (true) {
-                        val n = input.read(buf)
-                        if (n < 0) break
-                        out.write(buf, 0, n)
-                        done += n
-                        onProgress(if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else null)
-                    }
-                }
-            }
-            c.disconnect()
-            // Comprobación mínima de que es un MP4 (caja "ftyp")
-            val head = tmp.inputStream().use { s -> ByteArray(12).also { s.read(it) } }
-            if (String(head, 4, 4, Charsets.US_ASCII) != "ftyp") {
-                tmp.delete()
-                throw IOException("La respuesta no es un vídeo")
-            }
-            target.delete()
-            if (!tmp.renameTo(target)) throw IOException("No se pudo guardar el vídeo")
-            return
-        }
-        throw IOException("Demasiadas redirecciones")
-    }
-
-    private fun open(url: String, cookies: Map<String, String>, referer: String?, accept: String): HttpURLConnection =
-        (URL(url).openConnection() as HttpURLConnection).apply {
-            instanceFollowRedirects = false
-            connectTimeout = 15_000
-            readTimeout = 30_000
-            setRequestProperty("User-Agent", UA)
-            setRequestProperty("Accept", accept)
-            setRequestProperty("Accept-Language", "es-ES,es;q=0.9,en;q=0.8")
-            referer?.let { setRequestProperty("Referer", it) }
-            if (cookies.isNotEmpty()) setRequestProperty("Cookie", cookies.entries.joinToString("; ") { "${it.key}=${it.value}" })
-        }
-
-    private fun storeCookies(c: HttpURLConnection, cookies: MutableMap<String, String>) {
-        c.headerFields.entries
-            .filter { it.key.equals("Set-Cookie", ignoreCase = true) }
-            .flatMap { it.value }
-            .forEach { header ->
-                val pair = header.substringBefore(';')
-                val name = pair.substringBefore('=').trim()
-                if (name.isNotEmpty()) cookies[name] = pair.substringAfter('=', "").trim()
-            }
     }
 }
