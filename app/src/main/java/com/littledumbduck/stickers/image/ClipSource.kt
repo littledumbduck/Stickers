@@ -189,11 +189,6 @@ class VideoClip(context: Context, private val uri: Uri) : ClipSource() {
     /** Los vídeos suelen ser largos: se propone empezar con 5 s. */
     override fun defaultRange() = 0L to min(durationMs, 5_000L)
 
-    private val frameCount: Int? =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT)?.toIntOrNull()?.takeIf { it > 0 }
-        } else null
-
     /** Último fotograma leído, por si un instante concreto no se puede decodificar. */
     private var lastGood: Bitmap? = null
 

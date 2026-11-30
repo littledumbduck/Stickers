@@ -42,9 +42,6 @@ object Mp4FrameDecoder {
         val count get() = sizes.size
     }
 
-    /** Como mucho estos fotogramas se guardan en memoria (los de más se agrupan). */
-    private const val MAX_FRAMES = 90
-
     /** Decodifica el vídeo de [file]; null si no es un MP4 H.264 que se pueda leer así. */
     fun decode(file: File, maxDim: Int = ImageLoader.MAX_ANIMATED_DIMENSION): EditImage? {
         val track = RandomAccessFile(file, "r").use { parse(it) } ?: return null
@@ -313,9 +310,10 @@ object Mp4FrameDecoder {
             val end = if (i + 1 < starts.size) starts[i + 1] else max(endUs, starts[i] + 40_000)
             max(10, ((end - starts[i]) / 1000).toInt())
         }
-        if (frames.size <= MAX_FRAMES) return EditImage(frames.map { it.second }, durs)
-        // Demasiados: se queda uno de cada grupo, sumando las duraciones
-        val group = (frames.size + MAX_FRAMES - 1) / MAX_FRAMES
+        // Como mucho los fotogramas que caben en memoria (los de más se agrupan)
+        val maxFrames = ImageLoader.maxAnimatedFrames(frames[0].second.width, frames[0].second.height)
+        if (frames.size <= maxFrames) return EditImage(frames.map { it.second }, durs)
+        val group = (frames.size + maxFrames - 1) / maxFrames
         val keptFrames = mutableListOf<Bitmap>()
         val keptDurs = mutableListOf<Int>()
         for (g in frames.indices step group) {
