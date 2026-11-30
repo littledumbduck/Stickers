@@ -8,6 +8,7 @@ import com.littledumbduck.stickers.image.ClipSource
 import com.littledumbduck.stickers.image.EditImage
 import com.littledumbduck.stickers.image.FramesClip
 import com.littledumbduck.stickers.image.GifClip
+import com.littledumbduck.stickers.image.Mp4
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Assert.assertTrue
@@ -78,5 +79,13 @@ class ClipSourceTest {
         val gif = ClipSource.open(ctx, Uri.fromFile(res("three_frames.gif")))
         assumeTrue("Movie no disponible en este entorno", gif != null)
         assertTrue(gif is GifClip)
+    }
+
+    /** Duración leída de la cabecera MP4 (como los "GIF" de X: un fotograma clave y fotogramas B). */
+    @Test
+    fun readsMp4DurationFromHeader() {
+        val ms = javaClass.classLoader!!.getResourceAsStream("bframes_one_keyframe.mp4").use { Mp4.durationMs(it) }
+        assertEquals(2240.0, ms!!.toDouble(), 80.0)
+        assertEquals(null, Mp4.durationMs("no es un mp4".byteInputStream()))
     }
 }
