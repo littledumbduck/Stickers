@@ -495,14 +495,23 @@ object WebpCodec {
                 for (xx in 0 until rw) {
                     val fx = cx0 + xx - p.left
                     if (fx < 0 || fx >= fw) continue
-                    if (blend && !changedBlock[rowBlocks + xx / BLOCK]) continue
                     val k = fy * fw + fx
+                    if (blend && !changedBlock[rowBlocks + xx / BLOCK]) {
+                        // Transparente, pero con el color que ya se ve (no negro): el compresor
+                        // suaviza los bordes entre bloques y el negro dejaba una cuadrícula de líneas
+                        out[yy * rw + xx] = shown[k] and 0x00FFFFFF
+                        continue
+                    }
                     out[yy * rw + xx] = cur[k]
                     shown[k] = cur[k]
                 }
             }
             return Part(cx0, cy0, rw, rh, blend, duration).also {
-                it.image = Bitmap.createBitmap(out, rw, rh, Bitmap.Config.ARGB_8888)
+                // Sin premultiplicar, para que el color de los píxeles transparentes no se pierda
+                it.image = Bitmap.createBitmap(rw, rh, Bitmap.Config.ARGB_8888).apply {
+                    if (blend) setPremultiplied(false)
+                    setPixels(out, 0, rw, 0, 0, rw, rh)
+                }
             }
         }
 
