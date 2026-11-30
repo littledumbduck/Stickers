@@ -283,8 +283,38 @@ private fun argb(bmp: Bitmap): Bitmap =
     if (bmp.config == Bitmap.Config.ARGB_8888 && bmp.isMutable) bmp else bmp.copy(Bitmap.Config.ARGB_8888, true)
 
 /** Lectura mínima de la cabecera MP4 (por si el sistema no da la duración). */
-internal object Mp4 {
+object Mp4 {
     private val CONTAINERS = setOf("moov", "trak", "mdia")
+
+    /**
+     * Convierte las listas de edición (cajas `edts` de cada pista) en relleno (`free`), en el
+     * propio archivo. Los "GIF" de X llevan una que, junto a los fotogramas B, hace que el lector de
+     * vídeo de algunos Android ignore la pista de imagen ("No se pudo leer el vídeo"). Sin ella el
+     * vídeo es el mismo, solo que empieza unas décimas antes. Devuelve cuántas se han quitado.
+     */
+    fun stripEditLists(file: java.io.File): Int = java.io.RandomAccessFile(file, "rw").use { f ->
+        var count = 0
+        fun walk(from: Long, to: Long, inside: Boolean) {
+            var o = from
+            while (o + 8 <= to) {
+                f.seek(o)
+                var size = f.readInt().toLong() and 0xffffffffL
+                val typeBytes = ByteArray(4).also { f.readFully(it) }
+                val type = typeBytes.toString(Charsets.US_ASCII)
+                var header = 8L
+                if (size == 1L) { size = f.readLong(); header = 16 }
+                if (size == 0L) size = to - o
+                if (size < header || o + size > to) return
+                when {
+                    inside && type == "edts" -> { f.seek(o + 4); f.write("free".toByteArray(Charsets.US_ASCII)); count++ }
+                    type == "moov" || type == "trak" -> walk(o + header, o + size, inside = type == "trak")
+                }
+                o += size
+            }
+        }
+        walk(0, f.length(), inside = false)
+        count
+    }
 
     /** Duración en ms según la caja mvhd (o la mdhd de la primera pista), o null. */
     fun durationMs(input: java.io.InputStream): Long? {

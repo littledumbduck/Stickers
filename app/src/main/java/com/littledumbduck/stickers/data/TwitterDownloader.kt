@@ -1,5 +1,6 @@
 package com.littledumbduck.stickers.data
 
+import com.littledumbduck.stickers.image.Mp4
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -70,6 +71,8 @@ object TwitterDownloader {
         for (url in media.urls) {
             try {
                 HttpVideo.downloadMp4(url, target, referer = "https://x.com/", onProgress = onProgress)
+                // Sin esto, algunos móviles no leen los "GIF" de X (ver Mp4.stripEditLists)
+                runCatching { Mp4.stripEditLists(target) }
                 return Result(target, info, media)
             } catch (e: Exception) {
                 lastError = e

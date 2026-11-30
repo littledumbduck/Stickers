@@ -88,4 +88,20 @@ class ClipSourceTest {
         assertEquals(2240.0, ms!!.toDouble(), 80.0)
         assertEquals(null, Mp4.durationMs("no es un mp4".byteInputStream()))
     }
+
+    /** Quitar la lista de edición deja un MP4 igual de válido y con la misma duración. */
+    @Test
+    fun stripsEditListsInPlace() {
+        val f = File.createTempFile("gif", ".mp4")
+        javaClass.classLoader!!.getResourceAsStream("bframes_one_keyframe.mp4").use { i -> f.outputStream().use { i.copyTo(it) } }
+        val before = f.readBytes()
+        assertTrue(String(before, Charsets.ISO_8859_1).contains("edts"))
+        assertEquals(1, Mp4.stripEditLists(f))
+        val after = f.readBytes()
+        assertEquals(before.size, after.size)
+        assertTrue(!String(after, Charsets.ISO_8859_1).contains("edts"))
+        assertEquals(0, Mp4.stripEditLists(f))
+        assertEquals(2240.0, f.inputStream().use { Mp4.durationMs(it) }!!.toDouble(), 80.0)
+        f.delete()
+    }
 }
