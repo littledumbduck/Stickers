@@ -9,6 +9,7 @@ import com.littledumbduck.stickers.image.EditImage
 import com.littledumbduck.stickers.image.FramesClip
 import com.littledumbduck.stickers.image.GifClip
 import com.littledumbduck.stickers.image.Mp4
+import com.littledumbduck.stickers.image.Mp4FrameDecoder
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Assert.assertTrue
@@ -102,6 +103,30 @@ class ClipSourceTest {
         assertTrue(!String(after, Charsets.ISO_8859_1).contains("edts"))
         assertEquals(0, Mp4.stripEditLists(f))
         assertEquals(2240.0, f.inputStream().use { Mp4.durationMs(it) }!!.toDouble(), 80.0)
+        f.delete()
+    }
+
+    /** El lector propio de MP4 saca las mismas muestras que ffprobe (tamaños, posiciones y tiempos). */
+    @Test
+    fun parsesMp4SampleTable() {
+        val f = File.createTempFile("gif", ".mp4")
+        javaClass.classLoader!!.getResourceAsStream("bframes_one_keyframe.mp4").use { i -> f.outputStream().use { i.copyTo(it) } }
+        val t = java.io.RandomAccessFile(f, "r").use { Mp4FrameDecoder.parse(it) }!!
+        assertEquals(96, t.width)
+        assertEquals(64, t.height)
+        assertEquals(12800L, t.timescale)
+        assertEquals(28, t.count)
+        assertEquals(4162, t.sizes.sum())
+        assertEquals(listOf(1749, 111, 12, 12), t.sizes.take(4))
+        assertEquals(listOf(48L, 1797L, 1908L, 1920L), t.offsets.take(4).toList())
+        assertEquals(listOf(0L, 3072L, 1024L, 2048L), t.pts.take(4).map { it - t.pts[0] })
+        assertEquals(listOf(true, false, false), t.sync.take(3).toList())
+        assertTrue(t.sps.isNotEmpty() && t.pps.isNotEmpty())
+        assertEquals(4, t.nalLengthSize)
+        // Las muestras pasan a Annex B (00 00 00 01 delante de cada NAL)
+        val raw = ByteArray(t.sizes[0]).also { java.io.RandomAccessFile(f, "r").use { r -> r.seek(t.offsets[0]); r.readFully(it) } }
+        val annexB = Mp4FrameDecoder.toAnnexB(raw, t.nalLengthSize)
+        assertEquals(listOf<Byte>(0, 0, 0, 1), annexB.take(4))
         f.delete()
     }
 }

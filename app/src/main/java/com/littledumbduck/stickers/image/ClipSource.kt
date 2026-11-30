@@ -56,7 +56,16 @@ abstract class ClipSource : Closeable {
         fun open(context: Context, uri: Uri): ClipSource? {
             val resolver = context.contentResolver
             if (isVideo(context, uri)) {
-                return runCatching { VideoClip(context, uri) }.getOrNull()?.takeIf { it.durationMs > 0 }
+                val video = runCatching { VideoClip(context, uri) }.getOrNull()?.takeIf { it.durationMs > 0 }
+                if (video != null && runCatching { video.frameAt(0, 64) }.isSuccess) return video
+                // El lector del sistema no ve la imagen (p. ej. "GIF" de X en algunos móviles):
+                // se lee el MP4 aquí y solo se usa el decodificador H.264
+                val decoded = runCatching { decodeOwn(context, uri) }.getOrNull()
+                if (decoded != null) {
+                    video?.close()
+                    return FramesClip(decoded)
+                }
+                return video
             }
             val header = resolver.openInputStream(uri)?.use { s -> ByteArray(16).also { s.read(it) } } ?: return null
             val tag = String(header, 0, 4, Charsets.US_ASCII)
@@ -69,6 +78,17 @@ abstract class ClipSource : Closeable {
                     ?.takeIf { it.isAnimated }?.let { FramesClip(it) }
             } else {
                 GifClip.create(bytes)
+            }
+        }
+
+        private fun decodeOwn(context: Context, uri: Uri): EditImage? {
+            if (uri.scheme == "file") return uri.path?.let { Mp4FrameDecoder.decode(java.io.File(it)) }
+            val tmp = java.io.File.createTempFile("video", ".mp4", context.cacheDir)
+            try {
+                context.contentResolver.openInputStream(uri)?.use { i -> tmp.outputStream().use { i.copyTo(it) } } ?: return null
+                return Mp4FrameDecoder.decode(tmp)
+            } finally {
+                tmp.delete()
             }
         }
 
