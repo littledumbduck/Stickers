@@ -324,6 +324,9 @@ object WebpCodec {
         var data: ByteArray? = null
     }
 
+    /** Lado de los bloques con los que se decide qué cambia entre fotogramas (con pérdida). */
+    private const val BLOCK = 16
+
     private class DeltaEncoder(
         private val frames: List<Bitmap>,
         private val durations: List<Int>,
@@ -411,6 +414,7 @@ object WebpCodec {
             val cy1 = p.top + maxY + 1
             val rw = cx1 - cx0
             val rh = cy1 - cy0
+            if (!lossless) return blockFrame(cx0, cy0, rw, rh, duration)
             // Con mezcla, los píxeles que no cambian van transparentes (comprimen casi gratis); si el
             // rectángulo cambia casi entero no compensa y se sustituye tal cual
             val blend = blendSafe && changed < rw * rh / 2
@@ -432,6 +436,69 @@ object WebpCodec {
                         out[yy * rw + xx] = b
                         shown[k] = b
                     }
+                }
+            }
+            return Part(cx0, cy0, rw, rh, blend, duration).also {
+                it.image = Bitmap.createBitmap(out, rw, rh, Bitmap.Config.ARGB_8888)
+            }
+        }
+
+        /**
+         * Fotograma con pérdida: la parte que no cambia se decide por bloques de [BLOCK] px (la
+         * unidad del compresor VP8) en vez de píxel a píxel. Una máscara píxel a píxel, con vídeo
+         * real (ruido, movimiento de cámara), queda llena de puntos sueltos y su canal alfa llegaba
+         * a ocupar la mitad del archivo. Por bloques es casi gratis; si cambia casi todo, el
+         * rectángulo se guarda entero sin máscara.
+         */
+        private fun blockFrame(cx0: Int, cy0: Int, rw: Int, rh: Int, duration: Int): Part {
+            val bx = (rw + BLOCK - 1) / BLOCK
+            val by = (rh + BLOCK - 1) / BLOCK
+            val changedBlock = BooleanArray(bx * by)
+            var changedArea = 0
+            var blendSafe = true
+            for (j in 0 until by) for (i in 0 until bx) {
+                var changed = false
+                val y0 = j * BLOCK
+                val x0 = i * BLOCK
+                loop@ for (yy in y0 until min(rh, y0 + BLOCK)) {
+                    val fy = cy0 + yy - p.top
+                    if (fy < 0 || fy >= fh) continue
+                    for (xx in x0 until min(rw, x0 + BLOCK)) {
+                        val fx = cx0 + xx - p.left
+                        if (fx < 0 || fx >= fw) continue
+                        val k = fy * fw + fx
+                        if (differs(shown[k], cur[k])) { changed = true; break@loop }
+                    }
+                }
+                if (changed) {
+                    changedBlock[j * bx + i] = true
+                    changedArea += (min(rw, x0 + BLOCK) - x0) * (min(rh, y0 + BLOCK) - y0)
+                    // Mezclar solo reproduce el píxel nuevo si es opaco o si debajo no había nada
+                    for (yy in y0 until min(rh, y0 + BLOCK)) {
+                        val fy = cy0 + yy - p.top
+                        if (fy < 0 || fy >= fh) continue
+                        for (xx in x0 until min(rw, x0 + BLOCK)) {
+                            val fx = cx0 + xx - p.left
+                            if (fx < 0 || fx >= fw) continue
+                            val k = fy * fw + fx
+                            if ((cur[k] ushr 24) != 255 && (shown[k] ushr 24) != 0) blendSafe = false
+                        }
+                    }
+                }
+            }
+            val blend = blendSafe && changedArea < rw * rh * 3 / 4
+            val out = IntArray(rw * rh)
+            for (yy in 0 until rh) {
+                val fy = cy0 + yy - p.top
+                if (fy < 0 || fy >= fh) continue // fila del margen del lienzo: transparente
+                val rowBlocks = (yy / BLOCK) * bx
+                for (xx in 0 until rw) {
+                    val fx = cx0 + xx - p.left
+                    if (fx < 0 || fx >= fw) continue
+                    if (blend && !changedBlock[rowBlocks + xx / BLOCK]) continue
+                    val k = fy * fw + fx
+                    out[yy * rw + xx] = cur[k]
+                    shown[k] = cur[k]
                 }
             }
             return Part(cx0, cy0, rw, rh, blend, duration).also {
