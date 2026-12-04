@@ -3,6 +3,8 @@
 
     <!-- Para descargar vídeos de TikTok y X -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Para instalar las actualizaciones que se descargan de las releases de GitHub -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- Visibilidad de paquetes (Android 11+) para detectar WhatsApp y consultar su proveedor
          que indica si un paquete ya está añadido. -->
@@ -26,9 +28,13 @@
             android:name="com.google.mlkit.vision.DEPENDENCIES"
             android:value="subject_segment" />
 
+        <!-- singleTask: una sola instancia. Sin esto, cada "Compartir" desde TikTok o X abría otra
+             copia de la app y aparecían muchas en la lista de apps recientes; ahora el enlace
+             llega a la que ya está abierta (onNewIntent). -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -49,5 +55,16 @@
             android:enabled="true"
             android:exported="true"
             android:readPermission="com.whatsapp.sticker.READ" />
+
+        <!-- Comparte el APK descargado de una actualización con el instalador del sistema -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths" />
+        </provider>
     </application>
 </manifest>

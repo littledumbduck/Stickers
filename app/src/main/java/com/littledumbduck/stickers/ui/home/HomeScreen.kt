@@ -22,6 +22,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconButton
+import com.littledumbduck.stickers.BuildConfig
 import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.outlined.Collections
 import androidx.compose.material3.Card
@@ -69,6 +74,7 @@ fun HomeScreen(
     onOpenPack: (String) -> Unit,
     onEditImage: (packId: String, uri: Uri) -> Unit,
     onFromLink: () -> Unit = {},
+    onCheckUpdates: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val repo = remember { PackRepository.get(context) }
@@ -100,6 +106,26 @@ fun HomeScreen(
                         TextButton(onClick = onFromLink) {
                             Icon(Icons.Default.Download, null, Modifier.size(18.dp))
                             Text("TikTok · X", Modifier.padding(start = 4.dp))
+                        }
+                        var menu by remember { mutableStateOf(false) }
+                        Box {
+                            IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Más opciones") }
+                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                DropdownMenuItem(
+                                    text = { Text("Buscar actualizaciones") },
+                                    onClick = { menu = false; onCheckUpdates() },
+                                )
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            "Versión ${BuildConfig.VERSION_NAME}" +
+                                                if (BuildConfig.BUILD_NUMBER > 0) " (#${BuildConfig.BUILD_NUMBER})" else "",
+                                        )
+                                    },
+                                    onClick = { menu = false },
+                                    enabled = false,
+                                )
+                            }
                         }
                     },
                 )

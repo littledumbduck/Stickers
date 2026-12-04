@@ -23,6 +23,9 @@ import com.littledumbduck.stickers.ui.home.HomeScreen
 import com.littledumbduck.stickers.ui.pack.PackDetailScreen
 import com.littledumbduck.stickers.ui.theme.StickersTheme
 import com.littledumbduck.stickers.ui.whatsapp.WhatsAppStickersScreen
+import com.littledumbduck.stickers.ui.update.UpdatePrompt
+import com.littledumbduck.stickers.ui.update.UpdateViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
 
 class MainActivity : ComponentActivity() {
     /** Texto recibido con "Compartir" (p. ej. un enlace de TikTok o de X), pendiente de atender. */
@@ -34,7 +37,14 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) handleShare(intent)
         setContent {
             StickersTheme {
-                AppNavigation(sharedText = sharedText.value, onSharedHandled = { sharedText.value = null })
+                val updates: UpdateViewModel = viewModel()
+                AppNavigation(
+                    sharedText = sharedText.value,
+                    onSharedHandled = { sharedText.value = null },
+                    onCheckUpdates = { updates.check(manual = true) },
+                )
+                // Al abrir la app se mira si hay una release más nueva en GitHub
+                UpdatePrompt(updates)
             }
         }
     }
@@ -78,6 +88,7 @@ fun AppNavigation(
     nav: NavHostController = rememberNavController(),
     sharedText: String? = null,
     onSharedHandled: () -> Unit = {},
+    onCheckUpdates: () -> Unit = {},
 ) {
     val context = LocalContext.current
     // Enlace compartido desde TikTok o X → pantalla de descarga
@@ -94,6 +105,7 @@ fun AppNavigation(
                 onOpenPack = { nav.navigate(Routes.pack(it)) },
                 onEditImage = { packId, uri -> nav.navigate(Routes.editor(packId, src = uri)) },
                 onFromLink = { nav.navigate(Routes.videoLink()) },
+                onCheckUpdates = onCheckUpdates,
             )
         }
         composable(

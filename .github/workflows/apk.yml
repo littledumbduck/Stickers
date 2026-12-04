@@ -1,4 +1,6 @@
 # Compila el APK en cada push y lo publica como release de GitHub.
+# Solo las de la rama main se marcan como "última versión": es la que la app consulta para avisar
+# de actualizaciones. Las de otras ramas salen como prerelease (para probar) y la app las ignora.
 # Enlace fijo a la última versión:
 #   https://github.com/littledumbduck/Stickers/releases/latest/download/Stickers.apk
 name: APK
@@ -30,8 +32,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       # Firma con app/debug.keystore (la del repo), así cada APK se instala encima del anterior
+      # STICKERS_BUILD_NUMBER = N de la etiqueta apk-N: la app lo compara con la última release
       - name: Compilar
-        run: ./gradlew assembleDebug --no-daemon
+        env:
+          STICKERS_BUILD_NUMBER: ${{ github.run_number }}
+        run: ./gradlew assembleDebug testDebugUnitTest --tests "*UpdateCheckerTest" --no-daemon
 
       - name: Preparar
         id: info
@@ -39,6 +44,10 @@ jobs:
           echo "version=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)" >> "$GITHUB_OUTPUT"
           echo "msg=$(git log -1 --format=%s | tr -d '\"')" >> "$GITHUB_OUTPUT"
           cp app/build/outputs/apk/debug/app-debug.apk Stickers.apk
+          # Notas que muestra la app al avisar: el cuerpo del commit (o el título si no tiene)
+          notes="$(git log -1 --format=%b | grep -viE "^(Co-Authored-By|Claude-Session|Signed-off-by):" || true)"
+          [ -n "$notes" ] || notes="$(git log -1 --format=%s)"
+          { echo "notes<<NOTES_EOF"; echo "$notes"; echo "NOTES_EOF"; } >> "$GITHUB_OUTPUT"
 
       - uses: softprops/action-gh-release@v2
         with:
@@ -46,9 +55,14 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: Stickers ${{ steps.info.outputs.version }} · ${{ steps.info.outputs.msg }} (#${{ github.run_number }})
           body: |
+            ${{ steps.info.outputs.notes }}
+
+            ---
             Rama `${{ github.ref_name }}`, commit ${{ github.sha }}.
 
-            Descarga **Stickers.apk** desde el móvil e instálalo (permite "orígenes desconocidos").
+            La app avisa sola de las nuevas versiones de `main` (o desde ⋮ → Buscar actualizaciones).
+            O descarga **Stickers.apk** desde el móvil e instálalo (permite "orígenes desconocidos").
             Se instala encima de la versión anterior sin borrar tus paquetes.
           files: Stickers.apk
-          make_latest: true
+          prerelease: ${{ github.ref_name != 'main' }}
+          make_latest: ${{ github.ref_name == 'main' }}

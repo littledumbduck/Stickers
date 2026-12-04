@@ -7,6 +7,11 @@ plugins {
 val appId = "com.littledumbduck.stickers"
 val providerAuthority = "$appId.stickercontentprovider"
 
+// Número de compilación: en GitHub Actions es el run_number, el mismo de la etiqueta de la release
+// (apk-N). La app lo compara con la última release del repositorio para saber si hay actualización.
+// En compilaciones locales vale 0 (no se buscan actualizaciones).
+val buildNumber = System.getenv("STICKERS_BUILD_NUMBER")?.toIntOrNull() ?: 0
+
 android {
     namespace = "com.littledumbduck.stickers"
     compileSdk = 35
@@ -15,8 +20,8 @@ android {
         applicationId = appId
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.6"
+        versionCode = maxOf(8, buildNumber)
+        versionName = "1.7"
 
         // Solo ARM (móviles reales). x86/x86_64 son para emuladores y duplican ~40 MB de ML Kit.
         ndk {
@@ -25,6 +30,8 @@ android {
 
         manifestPlaceholders["contentProviderAuthority"] = providerAuthority
         buildConfigField("String", "CONTENT_PROVIDER_AUTHORITY", "\"$providerAuthority\"")
+        buildConfigField("int", "BUILD_NUMBER", "$buildNumber")
+        buildConfigField("String", "UPDATE_REPO", "\"littledumbduck/Stickers\"")
     }
 
     // Misma firma en cualquier máquina, para que cada APK nuevo se instale como actualización

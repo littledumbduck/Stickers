@@ -22,6 +22,11 @@ App Android (Kotlin + Jetpack Compose) para crear, editar y gestionar paquetes d
   WhatsApp se busca primero el **máximo de fps** con una calidad aceptable y luego la mejor
   calidad con esos fps. Si aun así hay que quitar fotogramas o bajar mucho la calidad, se avisa
   antes de guardar, con consejos y la opción *Más fluido (menos nitidez)*.
+- **Actualizaciones automáticas**: al abrir la app se consulta la última release del repositorio en
+  GitHub (`releases/latest`). Cada push a `main` publica una release `apk-N` y la app lleva su propio
+  N (`BuildConfig.BUILD_NUMBER`); si hay una mayor, avisa, descarga `Stickers.apk` y abre el instalador
+  (se instala encima sin borrar los paquetes). También desde ⋮ → *Buscar actualizaciones*. Las
+  releases de otras ramas salen como *prerelease* y no cuentan; las compilaciones locales (N = 0) no buscan.
 - **Enviar a WhatsApp / WhatsApp Business** con el diálogo oficial. La app detecta si el paquete ya
   está añadido y, al editarlo, incrementa `image_data_version` para que WhatsApp se actualice.
 - **Vídeos de TikTok sin marca de agua**: pega el enlace (o usa *Compartir* en TikTok y elige
