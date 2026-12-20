@@ -35,9 +35,10 @@ App Android (Kotlin + Jetpack Compose) para crear, editar y gestionar paquetes d
   solo ofrece la versión marcada, se descarga esa y se avisa. Se conecta solo a TikTok, sin
   servicios de terceros. Prueba real: `TIKTOK_LIVE_URL=<enlace> ./gradlew testDebugUnitTest`.
 - **Vídeos y GIF de X (Twitter)**: igual que con TikTok, pega el enlace del post (o compártelo
-  desde X) y el vídeo o GIF se abre en el editor. Se obtiene del mismo servicio público que usan los
-  posts incrustados en webs (`cdn.syndication.twimg.com`), sin iniciar sesión, y se descarga el MP4
-  original de `video.twimg.com` (la variante más ligera con al menos 480 px de lado corto, suficiente
+  desde X) y el vídeo o GIF se abre en el editor. Para saber qué vídeos tiene el post se prueba el
+  servicio de los posts incrustados en webs (`cdn.syndication.twimg.com`); como X lo responde con 403
+  desde diciembre de 2026, si falla se usa la API pública de FxTwitter (`api.fxtwitter.com`), sin
+  iniciar sesión. El vídeo se descarga siempre directamente de X: el MP4 original de `video.twimg.com` (la variante más ligera con al menos 480 px de lado corto, suficiente
   para un sticker de 512 px). Admite enlaces de x.com, twitter.com, t.co, fxtwitter/vxtwitter y
   posts que citan otro con vídeo; si el post tiene varios vídeos se usa el del enlace (`…/video/2`)
   o el primero. Los posts marcados como sensibles o de cuentas privadas no se pueden descargar sin

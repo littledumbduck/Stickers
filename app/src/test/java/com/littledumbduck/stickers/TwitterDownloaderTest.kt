@@ -107,6 +107,77 @@ class TwitterDownloaderTest {
         assertTrue(message("<!DOCTYPE html>")!!.contains("Inténtalo de nuevo"))
     }
 
+    /** Respuesta con la estructura de `api.fxtwitter.com/status/{id}` (datos inventados). */
+    private fun fxPost(vararg media: JSONObject, extra: JSONObject.() -> Unit = {}) = JSONObject()
+        .put("code", 200)
+        .put("message", "OK")
+        .put(
+            "tweet",
+            JSONObject()
+                .put("id", "1585341984679469056")
+                .put("text", "prueba")
+                .put("author", JSONObject().put("screen_name", "alguien"))
+                .put("media", JSONObject().put("all", JSONArray(media.toList())))
+                .apply(extra),
+        )
+
+    private fun fxMedia(type: String, durationS: Double, vararg variants: JSONObject) = JSONObject()
+        .put("type", type)
+        .put("duration", durationS)
+        .put("url", variants.lastOrNull()?.optString("url"))
+        .put("variants", JSONArray(variants.toList()))
+
+    @Test
+    fun fxTwitterVideosAndGifs() {
+        val video = fxMedia(
+            "video", 9.301,
+            variant("https://video.twimg.com/ext_tw_video/1/pu/pl/abc.m3u8?tag=14", type = "application/x-mpegURL"),
+            variant("https://video.twimg.com/ext_tw_video/1/pu/vid/480x270/a.mp4?tag=14", 256000),
+            variant("https://video.twimg.com/ext_tw_video/1/pu/vid/1280x720/c.mp4?tag=14", 2176000),
+        )
+        val gif = fxMedia("gif", 0.0, variant("https://video.twimg.com/tweet_video/GIFGIF.mp4", 0))
+        val photo = JSONObject().put("type", "photo").put("url", "https://pbs.twimg.com/media/x.jpg")
+        val info = TwitterDownloader.parseFx(fxPost(video, photo, gif).toString(), "1")
+        assertEquals("1585341984679469056", info.id)
+        assertEquals("alguien", info.author)
+        assertEquals(2, info.media.size)
+        val v = info.media[0]
+        assertFalse(v.gif)
+        assertEquals(9301L, v.durationMs)
+        assertEquals(
+            listOf(
+                "https://video.twimg.com/ext_tw_video/1/pu/vid/1280x720/c.mp4?tag=14",
+                "https://video.twimg.com/ext_tw_video/1/pu/vid/480x270/a.mp4?tag=14",
+            ),
+            v.urls,
+        )
+        val g = TwitterDownloader.pick(info, 2)
+        assertTrue(g.gif)
+        assertNull(g.durationMs)
+        assertEquals(listOf("https://video.twimg.com/tweet_video/GIFGIF.mp4"), g.urls)
+    }
+
+    @Test
+    fun fxTwitterQuotedPostAndErrors() {
+        val quoted = fxPost(fxMedia("gif", 0.0, variant("https://video.twimg.com/tweet_video/Q.mp4", 0)))
+            .getJSONObject("tweet").put("id", "99").put("author", JSONObject().put("screen_name", "otro"))
+        val info = TwitterDownloader.parseFx(fxPost { put("quote", quoted) }.toString(), "1")
+        assertEquals("99", info.id)
+        assertEquals("otro", info.author)
+        assertTrue(info.media.single().gif)
+
+        fun message(json: String) = runCatching { TwitterDownloader.parseFx(json, "1") }.exceptionOrNull()?.message
+        assertEquals("Este post no tiene ningún vídeo ni GIF", message(fxPost().toString()))
+        assertTrue(
+            message(
+                fxPost { put("media", JSONObject().put("photos", JSONArray().put(JSONObject()))) }.toString()
+            )!!.contains("solo tiene fotos")
+        )
+        assertTrue(message("""{"code":404,"message":"NOT_FOUND","tweet":null}""")!!.contains("no existe"))
+        assertTrue(message("""{"code":401,"message":"PRIVATE_TWEET","tweet":null}""")!!.contains("privada"))
+        assertTrue(message("<!DOCTYPE html>")!!.contains("Inténtalo de nuevo"))
+    }
+
     @Test
     fun findsLinksAndStatusIds() {
         assertEquals(

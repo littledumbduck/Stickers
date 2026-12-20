@@ -21,7 +21,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = maxOf(8, buildNumber)
-        versionName = "1.7"
+        versionName = "1.8"
 
         // Solo ARM (móviles reales). x86/x86_64 son para emuladores y duplican ~40 MB de ML Kit.
         ndk {
